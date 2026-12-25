@@ -1,0 +1,40 @@
+"""Decision Layer backend configuration.
+
+Environment-driven. All secrets come from the environment — nothing in this
+file is a credential, and nothing reads credentials from the repository.
+"""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # Database. Defaults to a local SQLite file for development; production
+    # uses PostgreSQL (Supabase) via DATABASE_URL.
+    database_url: str = "sqlite:///./data/decision_layer.db"
+
+    # Auth. "supabase" verifies JWTs through the Supabase Auth API; "test"
+    # decodes a locally signed JWT (unit tests only).
+    auth_mode: str = "test"
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    test_jwt_secret: str = "change-me-local-test-secret"
+    jwt_algorithm: str = "HS256"
+
+    # Invitation tokens expire after this many days (spec requires 7).
+    invitation_ttl_days: int = 7
+
+    # CORS. Comma separated list of allowed frontend origins.
+    cors_origins: str = "http://localhost:3000"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

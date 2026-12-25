@@ -1,0 +1,114 @@
+# Decision Layer
+
+Enterprise financial-intelligence and decision-support platform.
+
+**AI investigates and recommends. Code calculates. People approve.**
+
+This document is the canonical entry point. See also:
+
+- [`docs/phase-1-architecture-assessment.md`](docs/phase-1-architecture-assessment.md) — repository/infrastructure assessment and implementation plan
+- [`docs/phase-1-report.md`](docs/phase-1-report.md) — Phase 1 build, test and verification report
+
+## Status
+
+**Phase 1 — Architecture and foundation: BUILT.**
+
+- Supabase project `decision-layer` provisioned (`eu-west-1`, PostgreSQL 17), RLS + append-only stage-history trigger applied and verified.
+- FastAPI backend with JWT verification, company isolation, roles, invitations and the case workspace — tested (40 tests) and smoke-verified.
+- Next.js frontend: public homepage, sign-in/sign-up, authenticated shell (Overview, Cases, Team, Settings), design tokens, live build.
+
+Later phases (orchestrator + agent engine, data ingestion, financial engines, verification, decisions/ledger, reports) are explicitly out of scope for this phase and must not be started without sign-off.
+
+## Architecture
+
+```
+decision-layer/
+  database/migrations/   canonical PostgreSQL schema (applied to Supabase)
+  backend/               FastAPI · SQLAlchemy 2 · Pydantic v2
+    app/api/             routers: auth, companies, invitations, cases, team, overview
+    app/db/              engine/session + SQLAlchemy models
+    app/services/        deterministic case stage machine + invitation tokens
+    app/security.py      JWT verification (Supabase Auth API, or local in tests)
+    tests/               pytest suite (SQLite)
+  frontend/              Next.js 15 · React 19 · TypeScript · Tailwind CSS
+    app/                 public pages + /app authenticated shell
+    components/          AuthGate, Sidebar, TopBar, CaseStageBadge
+    lib/                 API client, Supabase browser client, session hook, context
+```
+
+The public homepage never loads the authenticated application's navigation. The
+authenticated shell (`/app/*`) contains Overview, Cases (list / create / detail
+with stage transitions, members, append-only audit trail), Team (roles) and
+Settings. Navigation items for later phases are shown with phase badges — they
+are deliberately not links to unimplemented pages.
+
+## Setup
+
+### Prerequisites
+
+- Node 22+, Python 3.11+
+- A Supabase project (provisioned automatically — ref `vfyrqvwvhekrnfgfukdw`)
+
+### Backend
+
+```bash
+cd decision-layer/backend
+cp .env.example .env          # then edit .env
+pip install -e ".[test]"
+python -m pytest tests/ -q    # 40 tests
+uvicorn app.main:app --host 0.0.0.0 --port 8471
+```
+
+`.env` (gitignored) — minimum for local dev:
+
+```bash
+DATABASE_URL=sqlite:///./data/decision_layer.db
+AUTH_MODE=test
+TEST_JWT_SECRET=<local test secret>
+CORS_ORIGINS=http://localhost:3000
+```
+
+**Production** (Supabase): set `DATABASE_URL=postgresql+psycopg2://postgres:<password>@db.<ref>.supabase.co:5432/postgres`, `AUTH_MODE=supabase`, `SUPABASE_URL=https://<ref>.supabase.co`, `SUPABASE_ANON_KEY=<publishable anon key>`, `CORS_ORIGINS=<your frontend origin>`.
+
+The backend verifies Supabase JWTs by calling `GET {SUPABASE_URL}/auth/v1/user` with the publishable anon key — no JWT secret is shipped to the backend or the frontend.
+
+### Frontend
+
+```bash
+cd decision-layer/frontend
+cp .env.example .env.local    # then fill in the public values
+npm install
+npm run dev                   # http://localhost:3000
+```
+
+`.env.local` (gitignored) — public values:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://<your-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable anon key>   # safe for the browser
+```
+
+The dev server proxies `/api/*` to the backend on `127.0.0.1:8471` (see `next.config.mjs`). All API traffic is same-origin; the frontend never calls the backend through a hardcoded address. In production, set `NEXT_PUBLIC_API_URL` to the hosted backend origin or keep the same-origin rewrite to your API host.
+
+### Database
+
+The canonical schema lives in `database/migrations/0001_foundation.sql` and is applied to Supabase with the project's migration tool (it adds the 9 Phase 1 tables with RLS policies, indexes and an append-only trigger on `case_stages_history`). After provisioning, verify with:
+
+```sql
+select tablename, rowsecurity from pg_tables where schemaname = 'public';
+select policyname from pg_policies where schemaname = 'public';
+```
+
+## Auth model
+
+- Email/password via Supabase Auth (signup and sign-in enabled in the project).
+- The browser holds the session (httpOnly cookies via `@supabase/ssr`).
+- The backend re-verifies every request and enforces role + case-level permissions on top of RLS. The user's `company_id` is never trusted from the client.
+- A new signup gets a profile; creating a company makes the user the company admin (one role per company).
+- Invitations: single-use, 7-day-expiry tokens, stored only as SHA-256 hashes, returned to the admin at creation. The invited user must sign in with the invited email to redeem. Email delivery of tokens is out of scope for Phase 1 (no mail provider configured) — the admin shares the token out of band.
+
+## What is NOT in this phase
+
+Agent orchestration (Phase 2), data ingestion (Phase 3), financial engines (Phase 4), verification/risk (Phase 5), decisions/ledger (Phase 6), reports (Phase 7), hardening (Phase 8). Every authenticated navigation item for those phases shows a phase badge in the shell rather than a fake page.
+
+Not tested (labeled NOT TESTED per the spec): real Supabase signup/signin flows in a deployed environment, Vercel/edge deployment, mail delivery of invitation tokens, production database performance, agent infrastructure. See the Phase 1 report for the exact list.

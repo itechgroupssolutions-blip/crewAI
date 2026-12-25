@@ -10,6 +10,8 @@ docs_crew/
 chroma.sqlite3
 old_en.json
 db/
+# ...but never the Decision Layer backend's application models package
+!decision-layer/backend/app/db/
 test.py
 rc-tests/*
 *.pkl

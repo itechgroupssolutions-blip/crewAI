@@ -1,0 +1,184 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =============================================================================
+   Decision Layer design tokens (Phase 1)
+   A calm, financial-intelligence palette: deep navy, teal, gold accents.
+   ============================================================================= */
+
+:root {
+  --color-ink: #0a1628;
+  --color-navy: #0d2137;
+  --color-petrol: #0f3b4a;
+  --color-teal: #127c7a;
+  --color-gold: #c89b3c;
+  --color-cream: #f7f4ec;
+  --color-mist: #eef2f6;
+  --color-line: #d9e2ec;
+  --color-danger: #c2392b;
+  --color-success: #1d7a46;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+
+  --radius-card: 14px;
+
+  --space-page: 1.5rem;
+  --max-content: 80rem;
+}
+
+html,
+body {
+  background-color: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+*::selection {
+  background: var(--color-teal);
+  color: var(--color-cream);
+}
+
+@layer base {
+  /* Accessible focus ring for keyboard users */
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  a {
+    color: var(--color-teal);
+  }
+}
+
+@layer components {
+  .page-shell {
+    max-width: var(--max-content);
+    margin-inline: auto;
+    padding: 0 var(--space-page);
+  }
+
+  .card {
+    background: #ffffff;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    box-shadow: 0 1px 2px rgb(10 22 40 / 0.05), 0 8px 24px rgb(10 22 40 / 0.05);
+  }
+
+  .btn-primary {
+    background: var(--color-navy);
+    color: var(--color-cream);
+    font-weight: 600;
+    padding: 0.625rem 1.25rem;
+    border-radius: 10px;
+    transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+  }
+  .btn-primary:hover {
+    background: var(--color-petrol);
+    box-shadow: 0 10px 24px rgb(10 22 40 / 0.22);
+  }
+  .btn-primary:focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+
+  .btn-secondary {
+    background: #ffffff;
+    color: var(--color-navy);
+    border: 1px solid var(--color-line);
+    font-weight: 600;
+    padding: 0.625rem 1.25rem;
+    border-radius: 10px;
+    transition: border-color 120ms ease;
+  }
+  .btn-secondary:hover {
+    border-color: var(--color-teal);
+    color: var(--color-teal);
+  }
+
+  .btn-ghost {
+    color: var(--color-mist);
+    font-weight: 600;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+  }
+  .btn-ghost:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+    letter-spacing: 0.01em;
+  }
+
+  .badge-draft { background: #e7effb; color: #1a4480; }
+  .badge-data_ready { background: #e4f4f2; color: #0e6b63; }
+  .badge-findings { background: #fdeede; color: #8a4b13; }
+  .badge-action_proposed { background: #efe6fb; color: #5b3596; }
+  .badge-approval { background: #fde8e4; color: #8a2b1c; }
+  .badge-in_progress { background: #fbf4d7; color: #74580d; }
+  .badge-money_received { background: #e2f4e6; color: #175d33; }
+  .badge-closed { background: #e2e6ea; color: #3d4754; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 10px;
+    color: rgb(237 242 248 / 0.78);
+    font-weight: 500;
+    font-size: 0.9rem;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .nav-item:hover { background: rgb(255 255 255 / 0.06); color: #ffffff; }
+  .nav-item[data-active="true"] {
+    background: rgb(18 124 122 / 0.24);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgb(18 124 122 / 0.5);
+  }
+
+  .nav-item-locked {
+    opacity: 0.55;
+  }
+
+  .stat-card {
+    background: #ffffff;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    padding: 1.25rem;
+    box-shadow: 0 1px 2px rgb(10 22 40 / 0.05);
+  }
+
+  .stat-value {
+    font-family: var(--font-display);
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--color-navy);
+  }
+
+  .stat-label {
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #5c6b7c;
+    font-weight: 700;
+  }
+
+  .tick {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+  }
+}
