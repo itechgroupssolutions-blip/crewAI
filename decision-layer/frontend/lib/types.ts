@@ -134,8 +134,253 @@ export const NAV_PHASE_LABELS: Record<string, string> = {
   "decisions": "Phase 6",
   "reports": "Phase 7",
   "agent-operations": "Phase 2",
+  "data-intelligence": "Phase 3",
   "workflow": "Phase 7",
   "decision-ledger": "Phase 6",
   "team": "Live",
   "settings": "Live",
 };
+
+/* ------------------------------------------------------------------- */
+/* Phase 2 — orchestrator                                                */
+/* ------------------------------------------------------------------- */
+
+export interface TaskSummary {
+  id: string;
+  company_id: string;
+  case_id: string | null;
+  agent_type: string;
+  name: string;
+  input: Record<string, unknown>;
+  dependencies: string[];
+  priority: number;
+  max_attempts: number;
+  timeout_seconds: number;
+  status: string;
+  attempts: number;
+  output: Record<string, unknown> | null;
+  error: string | null;
+  idempotency_key: string | null;
+  tags: string[];
+  created_by: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface TaskEvent {
+  seq: number;
+  event: string;
+  detail: Record<string, unknown> | null;
+  created_at: string | null;
+}
+
+export interface TaskDetailResponse {
+  task: TaskSummary;
+  events: TaskEvent[];
+}
+
+export interface TaskSubmitResponse {
+  tasks: TaskSummary[];
+}
+
+export interface AgentStats {
+  id: string;
+  total: number;
+  succeeded: number;
+  failed: number;
+  pending: number;
+  skipped: number;
+  success_rate: number;
+  avg_execution_seconds: number | null;
+  last_activity_at: string | null;
+}
+
+export interface OrchestratorOverviewResponse {
+  company_id: string;
+  total: number;
+  by_status: Record<string, number>;
+  by_agent: Record<string, number>;
+  agents_stats: AgentStats[];
+  succeeded: number;
+  failed: number;
+  pending: number;
+  skipped: number;
+  agents: string[];
+}
+
+export interface MemoryEntry {
+  id: string;
+  key: string;
+  content: string;
+  case_id: string | null;
+  source_agent_id: string;
+  source_task_id: string | null;
+  created_at: string | null;
+}
+
+export function taskStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    pending: "Pending",
+    queued: "Queued",
+    running: "Running",
+    succeeded: "Succeeded",
+    failed: "Failed",
+    exhausted: "Exhausted",
+    timed_out: "Timed out",
+    cancelled: "Cancelled",
+    skipped_due_to_dependency: "Skipped",
+  };
+  return labels[status] ?? status;
+}
+
+/* ------------------------------------------------------------------- */
+/* Phase 3 — data intelligence                                           */
+/* ------------------------------------------------------------------- */
+
+export interface DataFileSummary {
+  id: string;
+  company_id: string;
+  source_id: string | null;
+  original_name: string;
+  content_type: string;
+  file_format: string;
+  size_bytes: number;
+  sha256: string;
+  status: string;
+  row_count: number;
+  rows_stored: number;
+  rows_truncated: boolean;
+  column_count: number;
+  quality_score: number | null;
+  quality_status: string | null;
+  cleaned_row_count: number | null;
+  error: string | null;
+  created_by: string;
+  created_at: string | null;
+}
+
+export interface ColumnProfile {
+  name: string;
+  index: number;
+  detected_type: string;
+  missing_count: number;
+  missing_pct: number;
+  unique_count: number;
+  invalid_date_count: number;
+  formula_like_count: number;
+  currency_symbols: string[];
+  inconsistent_currencies: boolean;
+  sample_values: string[];
+}
+
+export interface DataProfile {
+  columns: ColumnProfile[];
+  total_rows: number;
+  ragged_rows: number;
+}
+
+export interface DataQuality {
+  score: number;
+  status: string;
+  findings: string[];
+  empty_rows: number;
+  duplicate_rows: number;
+  formula_cells: number;
+  inconsistent_currency_columns: number;
+  avg_missing_pct: number;
+}
+
+export interface CleaningOperation {
+  action: string;
+  columns?: string[];
+  detail?: string;
+}
+
+export interface CleaningProposal {
+  operations: CleaningOperation[];
+  flag_only: string[];
+  principle: string;
+}
+
+export interface CleaningLogEntry {
+  seq: number;
+  action: string;
+  column_name: string | null;
+  detail: Record<string, unknown> | null;
+  reversible: boolean;
+  created_at: string | null;
+}
+
+export interface RowSample {
+  row_index: number;
+  cells: string[];
+}
+
+export interface DataFileDetailResponse {
+  file: DataFileSummary;
+  profile: DataProfile | null;
+  quality: DataQuality | null;
+  proposal: CleaningProposal | null;
+  cleaning_log: CleaningLogEntry[];
+  rows_sample: RowSample[];
+}
+
+export interface DataSourceSummary {
+  id: string;
+  name: string;
+  description: string;
+  file_count: number;
+  created_at: string | null;
+}
+
+export interface DataIntelligenceOverviewResponse {
+  company_id: string;
+  total_files: number;
+  total_rows: number;
+  rows_stored: number;
+  files_by_status: Record<string, number>;
+  avg_quality_score: number | null;
+  files_ready: number;
+  files_needing_cleaning: number;
+  files_not_ready: number;
+  recent_files: Array<{
+    id: string;
+    original_name: string;
+    file_format: string;
+    status: string;
+    quality_score: number | null;
+    quality_status: string | null;
+    row_count: number;
+    created_at: string | null;
+  }>;
+}
+
+export interface ApplyProposalResponse {
+  file: DataFileSummary;
+  stats?: {
+    rows_input: number;
+    rows_cleaned: number;
+    operations_applied: string[];
+  };
+  already_cleaned: boolean;
+}
+
+export function qualityStatusLabel(status: string | null): string {
+  const labels: Record<string, string> = {
+    ready: "Ready",
+    needs_cleaning: "Needs cleaning",
+    not_ready: "Not ready",
+  };
+  return status ? (labels[status] ?? status) : "—";
+}
+
+export function dataFileStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    uploaded: "Uploaded",
+    parsed: "Parsed",
+    cleaned: "Cleaned",
+    failed: "Failed",
+  };
+  return labels[status] ?? status;
+}

@@ -10,6 +10,8 @@ import { usePathname } from "next/navigation";
 const TITLES: Record<string, string> = {
   "/app": "Overview",
   "/app/cases": "Cases",
+  "/app/agent-operations": "Agent Operations",
+  "/app/data-intelligence": "Data Intelligence",
   "/app/team": "Team",
   "/app/settings": "Settings",
 };

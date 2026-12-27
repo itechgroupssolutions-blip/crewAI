@@ -1,6 +1,6 @@
 """Company creation, isolation and update tests."""
 
-from conftest import new_user, create_company, user_headers
+from conftest import create_company, new_user, user_headers
 
 
 def test_create_company_admin_membership(client):

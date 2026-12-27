@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from app.services.stages import STAGE_FLOW, COMPANY_ROLES
+from app.services.stages import COMPANY_ROLES, STAGE_FLOW
 
 _STAGE_SET = set(STAGE_FLOW)
 
@@ -220,3 +220,21 @@ class OverviewResponse(BaseModel):
     total_members: int
     stage_distribution: dict[str, int]
     recent_history: list[CaseHistoryItem]
+
+
+class SourceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Name is required")
+        return v
+
+    @field_validator("description")
+    @classmethod
+    def _desc_trim(cls, v: str) -> str:
+        return v.strip()

@@ -30,9 +30,9 @@ from app.schemas import (
     StageTransition,
 )
 from app.services.stages import (
+    STAGE_FLOW,
     access_rank,
     next_stage_allowed,
-    STAGE_FLOW,
 )
 
 router = APIRouter(prefix="/cases", tags=["cases"])

@@ -31,9 +31,7 @@ async def overview(
         .where(Case.company_id == ctx.company.id)
         .group_by(Case.stage)
     ).all()
-    counts = {stage: 0 for stage in STAGE_FLOW}
-    for stage, count in rows:
-        counts[stage] = count
+    counts = {stage: 0 for stage in STAGE_FLOW} | {stage: count for stage, count in rows}
 
     member_count = db.scalar(
         select(func.count()).select_from(UserRole).where(UserRole.company_id == ctx.company.id)

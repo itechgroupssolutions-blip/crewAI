@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     auth_mode: str = "test"
     supabase_url: str = ""
     supabase_anon_key: str = ""
-    test_jwt_secret: str = "change-me-local-test-secret"
+    test_jwt_secret: str = "change-me-local-test-secret"  # noqa: S105 - local dev default, not a real credential
     jwt_algorithm: str = "HS256"
 
     # Invitation tokens expire after this many days (spec requires 7).

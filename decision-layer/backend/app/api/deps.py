@@ -60,10 +60,9 @@ async def get_current_user(
 
 
 def company_role(db: Session, company_id: uuid.UUID, user_id: uuid.UUID) -> str | None:
-    role = db.scalar(
+    return db.scalar(
         select(UserRole.role).where(UserRole.company_id == company_id, UserRole.user_id == user_id)
     )
-    return role
 
 
 def get_company_context(company_id_raw: str, current_user: Profile, db: Session) -> CompanyContext:

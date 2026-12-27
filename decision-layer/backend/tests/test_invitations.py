@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from conftest import new_user, create_company, user_headers
+from conftest import create_company, new_user, user_headers
 
 
 def _invite_admin():
@@ -11,7 +11,7 @@ def _invite_admin():
 
 
 def test_invitation_create_and_accept(client):
-    admin, headers = _invite_admin()
+    _admin, headers = _invite_admin()
     company = create_company(client, headers, name="Acme")
 
     resp = client.post(
@@ -28,7 +28,7 @@ def test_invitation_create_and_accept(client):
 
 
 def test_invitation_accept_grants_membership(client):
-    admin, headers = _invite_admin()
+    _admin, headers = _invite_admin()
     company = create_company(client, headers, name="Acme")
 
     invited = new_user("invited@example.com")
@@ -54,7 +54,7 @@ def test_invitation_accept_grants_membership(client):
 
 
 def test_invitation_is_single_use(client):
-    admin, headers = _invite_admin()
+    _admin, headers = _invite_admin()
     company = create_company(client, headers, name="Acme")
 
     invited = new_user("invited@example.com")
@@ -75,7 +75,7 @@ def test_invitation_is_single_use(client):
 
 
 def test_invitation_expiry_enforced(client):
-    admin, headers = _invite_admin()
+    _admin, headers = _invite_admin()
     company = create_company(client, headers, name="Acme")
 
     invited = new_user("invited@example.com")
@@ -104,7 +104,7 @@ def test_invitation_expiry_enforced(client):
 
 
 def test_invitation_email_must_match(client):
-    admin, headers = _invite_admin()
+    _admin, headers = _invite_admin()
     company = create_company(client, headers, name="Acme")
 
     resp = client.post(
@@ -153,7 +153,7 @@ def test_invitation_cannot_invite_self(client):
 
 
 def test_invitation_list_admin_only(client):
-    admin, headers = _invite_admin()
+    _admin, headers = _invite_admin()
     company = create_company(client, headers, name="Acme")
 
     other = new_user()

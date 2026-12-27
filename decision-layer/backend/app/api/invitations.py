@@ -17,11 +17,11 @@ from app.api.deps import CompanyContext, get_company_ctx, get_current_user
 from app.db.models import Company, Invitation, Profile, UserRole
 from app.db.session import get_db
 from app.schemas import (
+    InvitationCreate,
+    InvitationCreatedResponse,
+    InvitationSummary,
     InviteAccept,
     InviteAcceptResponse,
-    InvitationCreatedResponse,
-    InvitationCreate,
-    InvitationSummary,
 )
 from app.services.invitations import generate_token, hash_token
 

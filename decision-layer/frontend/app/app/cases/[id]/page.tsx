@@ -8,6 +8,7 @@ import { useCompany } from "@/lib/CompanyContext";
 import type { CaseListItem, CaseResponse, TeamMember } from "@/lib/types";
 import { STAGE_FLOW, STAGE_LABELS, ACCESS_LEVELS, ROLE_LABELS } from "@/lib/types";
 import CaseStageBadge from "@/components/CaseStageBadge";
+import AgentReviewPanel from "@/components/AgentReviewPanel";
 
 export default function CaseDetailPage() {
   const router = useRouter();
@@ -203,6 +204,9 @@ export default function CaseDetailPage() {
           </>
         )}
       </div>
+
+      {/* Agent review — the case-stage-review agent proposes; a human decides */}
+      <AgentReviewPanel caseId={caseData.id} caseName={caseData.name} />
 
       {/* Transitions */}
       <div className="card p-6">

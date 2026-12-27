@@ -182,3 +182,15 @@ body {
     border-radius: 999px;
   }
 }
+
+/* Task status badges (Phase 2) */
+.badge-pending { background: #e7effb; color: #1a4480; }
+.badge-running { background: #e4f4f2; color: #0e6b63; }
+.badge-succeeded { background: #e2f4e6; color: #175d33; }
+.badge-failed { background: #fde8e4; color: #8a2b1c; }
+.badge-timed-out { background: #fbf4d7; color: #74580d; }
+.badge-skipped { background: #f3f0e4; color: #6b5d2c; }
+
+.badge-neutral { background: #e2e6ea; color: #3d4754; }
+.badge-done { background: #e2f4e6; color: #175d33; }
+.badge-warn { background: #fbf4d7; color: #74580d; }

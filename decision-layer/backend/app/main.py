@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, cases, companies, invitations, overview, team
+from app.api import auth, cases, companies, data_intelligence, invitations, orchestrator, overview, team
 from app.config import get_settings
 from app.db.session import init_db
 
@@ -53,3 +53,5 @@ app.include_router(invitations.router, prefix="/api")
 app.include_router(cases.router, prefix="/api")
 app.include_router(team.router, prefix="/api")
 app.include_router(overview.router, prefix="/api")
+app.include_router(orchestrator.router, prefix="/api")
+app.include_router(data_intelligence.router, prefix="/api")

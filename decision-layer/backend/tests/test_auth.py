@@ -1,7 +1,7 @@
 """Authentication and identity tests."""
 
 
-from conftest import user_headers, new_user
+from conftest import new_user, user_headers
 
 
 def test_me_requires_token(client):

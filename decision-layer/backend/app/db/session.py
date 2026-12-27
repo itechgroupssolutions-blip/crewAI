@@ -24,9 +24,11 @@ _engine = create_engine(
 if _is_sqlite:
     # Enforce foreign keys in SQLite (Postgres enforces them natively)
     @event.listens_for(_engine, "connect")
-    def _enable_sqlite_fks(dbapi_conn, _record):  # noqa: ANN001
+    def _enable_sqlite_fks(dbapi_conn, _record):
         cursor = dbapi_conn.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        # Generous busy timeout so parallel task execution does not lock out
+        cursor.execute("PRAGMA busy_timeout=10000")
         cursor.close()
 
 _SessionFactory = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)

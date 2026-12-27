@@ -19,12 +19,20 @@ os.environ["AUTH_MODE"] = "test"
 os.environ["TEST_JWT_SECRET"] = "test-jwt-secret-for-unit-tests-only"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000"
 
-import pytest
-from fastapi.testclient import TestClient
+import pytest  # noqa: E402 - env must be set before any app import
+from fastapi.testclient import TestClient  # noqa: E402 - see above
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.db.models import (  # noqa: E402
+    AgentEvent,
+    DataCleaningLog,
+    DataFile,
+    DataRow,
+    DataSource,
+    AgentMemory,
+    AgentTask,
+    BusinessUnit,
     Case,
     CaseMember,
     CaseStageHistory,
@@ -33,11 +41,10 @@ from app.db.models import (  # noqa: E402
     Profile,
     UserBusinessUnit,
     UserRole,
-    BusinessUnit,
 )
-from app.db.session import _SessionFactory, init_db  # noqa: E402
-from app.main import app  # noqa: E402
-from app.security import mint_test_jwt  # noqa: E402
+from app.db.session import _SessionFactory, init_db  # noqa: E402 - import order is deliberate
+from app.main import app  # noqa: E402 - application import must follow env setup
+from app.security import mint_test_jwt  # noqa: E402 - see above
 
 # Create schema once per session.
 init_db()
@@ -49,7 +56,7 @@ def clean_tables():
     yield
     db = _SessionFactory()
     try:
-        for table in (CaseStageHistory.__table__, CaseMember.__table__, Case.__table__, Invitation.__table__, UserRole.__table__, UserBusinessUnit.__table__, BusinessUnit.__table__, Profile.__table__, Company.__table__):
+        for table in (AgentEvent.__table__, AgentMemory.__table__, AgentTask.__table__, CaseStageHistory.__table__, CaseMember.__table__, Case.__table__, DataCleaningLog.__table__, DataFile.__table__, DataRow.__table__, DataSource.__table__, Invitation.__table__, UserRole.__table__, UserBusinessUnit.__table__, BusinessUnit.__table__, Profile.__table__, Company.__table__):
             db.execute(table.delete())
         db.commit()
     finally:

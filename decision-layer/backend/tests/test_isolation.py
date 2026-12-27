@@ -1,6 +1,13 @@
 """Cross-company isolation, team roles and overview tests."""
 
-from conftest import new_user, create_company, create_case, user_headers, list_members, get_overview
+from conftest import (
+    create_case,
+    create_company,
+    get_overview,
+    list_members,
+    new_user,
+    user_headers,
+)
 
 
 def test_user_cannot_see_other_company_cases_list(client):

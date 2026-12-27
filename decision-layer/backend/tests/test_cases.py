@@ -2,9 +2,9 @@
 
 
 from conftest import (
-    new_user,
-    create_company,
     create_case,
+    create_company,
+    new_user,
     user_headers,
 )
 
@@ -32,7 +32,7 @@ def test_create_case_and_history(client):
 
 
 def test_stage_transition_happy_path(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     case = create_case(client, headers, company["id"])
 
     resp = client.post(
@@ -49,7 +49,7 @@ def test_stage_transition_happy_path(client):
 
 
 def test_stage_transition_rejects_backward(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     case = create_case(client, headers, company["id"])
 
     # move forward
@@ -69,7 +69,7 @@ def test_stage_transition_rejects_backward(client):
 
 
 def test_stage_transition_rejects_noop(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     case = create_case(client, headers, company["id"])
 
     resp = client.post(
@@ -81,7 +81,7 @@ def test_stage_transition_rejects_noop(client):
 
 
 def test_stage_transition_validates_stage_name(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     case = create_case(client, headers, company["id"])
 
     resp = client.post(
@@ -93,7 +93,7 @@ def test_stage_transition_validates_stage_name(client):
 
 
 def test_full_stage_walk_to_closed(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     case = create_case(client, headers, company["id"])
 
     stages = ["data_ready", "findings", "action_proposed", "approval", "in_progress", "money_received", "closed"]
@@ -115,7 +115,7 @@ def test_full_stage_walk_to_closed(client):
 
 
 def test_case_visibility_scoped_to_company(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     other_user = new_user()
     other_headers = user_headers(other_user["id"], other_user["email"])
 
@@ -131,7 +131,7 @@ def test_case_visibility_scoped_to_company(client):
 
 
 def test_list_cases_filters_by_company(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     create_case(client, headers, company["id"], name="Case One")
     create_case(client, headers, company["id"], name="Case Two")
 
@@ -277,7 +277,7 @@ def test_member_cannot_transition_without_edit_access(client):
 
 
 def test_case_detail_includes_history(client):
-    user, headers, company = _admin_company(client)
+    _user, headers, company = _admin_company(client)
     case = create_case(client, headers, company["id"])
 
     client.post(

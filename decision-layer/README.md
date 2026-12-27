@@ -8,16 +8,18 @@ This document is the canonical entry point. See also:
 
 - [`docs/phase-1-architecture-assessment.md`](docs/phase-1-architecture-assessment.md) — repository/infrastructure assessment and implementation plan
 - [`docs/phase-1-report.md`](docs/phase-1-report.md) — Phase 1 build, test and verification report
+- [`docs/phase-2-report.md`](docs/phase-2-report.md) — Phase 2 build, test and verification report
+- [`docs/phase-3-report.md`](docs/phase-3-report.md) — Phase 3 build, test and verification report
 
 ## Status
 
-**Phase 1 — Architecture and foundation: BUILT.**
+**Phase 1 — Architecture and foundation: BUILT. Phase 2 — Agent infrastructure: BUILT and verified (incl. case-workspace integration). Phase 3 — Data intelligence: BUILT and verified.**
 
 - Supabase project `decision-layer` provisioned (`eu-west-1`, PostgreSQL 17), RLS + append-only stage-history trigger applied and verified.
-- FastAPI backend with JWT verification, company isolation, roles, invitations and the case workspace — tested (40 tests) and smoke-verified.
-- Next.js frontend: public homepage, sign-in/sign-up, authenticated shell (Overview, Cases, Team, Settings), design tokens, live build.
+- FastAPI backend with JWT verification, company isolation, roles, invitations, the case workspace, a central agent orchestrator (task contracts, agent registry, permission-checked tool gateway, DAG scheduler with retries/timeouts/recovery, shared memory) **and** a data-intelligence module (CSV/XLSX ingestion with byte-for-byte original preservation, profiling, quality assessment, deterministic cleaning proposal, append-only transformation log) — tested (**75 tests**) and smoke-verified.
+- Next.js frontend: public homepage, sign-in/sign-up, authenticated shell (Overview, Cases, Agent Operations, Data Intelligence, Team, Settings), design tokens, live build.
 
-Later phases (orchestrator + agent engine, data ingestion, financial engines, verification, decisions/ledger, reports) are explicitly out of scope for this phase and must not be started without sign-off.
+Later phases (data ingestion, financial engines, verification, decisions/ledger, reports) are explicitly out of scope for this phase and must not be started without sign-off.
 
 ## Architecture
 
@@ -25,14 +27,16 @@ Later phases (orchestrator + agent engine, data ingestion, financial engines, ve
 decision-layer/
   database/migrations/   canonical PostgreSQL schema (applied to Supabase)
   backend/               FastAPI · SQLAlchemy 2 · Pydantic v2
-    app/api/             routers: auth, companies, invitations, cases, team, overview
+    app/api/             routers: auth, companies, invitations, cases, team, overview, orchestrator, data_intelligence
     app/db/              engine/session + SQLAlchemy models
-    app/services/        deterministic case stage machine + invitation tokens
+    app/services/        deterministic case stage machine, invitation tokens, orchestrator, data_intelligence
+    app/services/orchestrator/  task contracts, agent registry, tool gateway, scheduler
+    app/services/data_intelligence/  ingestion, profiling/quality, cleaning proposal + application
     app/security.py      JWT verification (Supabase Auth API, or local in tests)
     tests/               pytest suite (SQLite)
   frontend/              Next.js 15 · React 19 · TypeScript · Tailwind CSS
     app/                 public pages + /app authenticated shell
-    components/          AuthGate, Sidebar, TopBar, CaseStageBadge
+    components/          AuthGate, Sidebar, TopBar, CaseStageBadge, AgentReviewPanel, AgentStatusBadge
     lib/                 API client, Supabase browser client, session hook, context
 ```
 
@@ -55,7 +59,7 @@ are deliberately not links to unimplemented pages.
 cd decision-layer/backend
 cp .env.example .env          # then edit .env
 pip install -e ".[test]"
-python -m pytest tests/ -q    # 40 tests
+python -m pytest tests/ -q    # 75 tests
 uvicorn app.main:app --host 0.0.0.0 --port 8471
 ```
 
@@ -92,7 +96,13 @@ The dev server proxies `/api/*` to the backend on `127.0.0.1:8471` (see `next.co
 
 ### Database
 
-The canonical schema lives in `database/migrations/0001_foundation.sql` and is applied to Supabase with the project's migration tool (it adds the 9 Phase 1 tables with RLS policies, indexes and an append-only trigger on `case_stages_history`). After provisioning, verify with:
+The canonical schema lives in `database/migrations/` and is applied to Supabase with the project's migration tool:
+
+- `0001_foundation.sql` — Phase 1: 9 tables, RLS policies, indexes, append-only trigger on `case_stages_history`.
+- `0002_agent_infrastructure.sql` — Phase 2: `agent_tasks`, `agent_events` (append-only), `agent_memory` + RLS member-read policies. **Not yet applied** — requires the production Supabase credentials and deployment.
+- `0003_data_intelligence.sql` — Phase 3: `data_sources`, `data_files`, `data_rows`, `data_cleaning_log` (append-only) + RLS member-read / admin-analyst-write policies. **Not yet applied** — same deferred-deploy constraint.
+
+After provisioning, verify with:
 
 ```sql
 select tablename, rowsecurity from pg_tables where schemaname = 'public';
@@ -109,6 +119,6 @@ select policyname from pg_policies where schemaname = 'public';
 
 ## What is NOT in this phase
 
-Agent orchestration (Phase 2), data ingestion (Phase 3), financial engines (Phase 4), verification/risk (Phase 5), decisions/ledger (Phase 6), reports (Phase 7), hardening (Phase 8). Every authenticated navigation item for those phases shows a phase badge in the shell rather than a fake page.
+Financial engines (Phase 4), verification/risk (Phase 5), decisions/ledger (Phase 6), reports (Phase 7), hardening (Phase 8). Every authenticated navigation item for those phases shows a phase badge in the shell rather than a fake page.
 
-Not tested (labeled NOT TESTED per the spec): real Supabase signup/signin flows in a deployed environment, Vercel/edge deployment, mail delivery of invitation tokens, production database performance, agent infrastructure. See the Phase 1 report for the exact list.
+Not tested (labeled NOT TESTED per the spec): real Supabase signup/signin flows in a deployed environment, Vercel/edge deployment, backend deployment to production (deferred — needs production Supabase credentials), mail delivery of invitation tokens, production database performance. See the Phase 1 and Phase 2 reports for the exact lists.

@@ -21,7 +21,7 @@ _settings = get_settings()
 class VerifiedUser:
     """Minimal identity after verification."""
 
-    __slots__ = ("id", "email")
+    __slots__ = ("email", "id")
 
     def __init__(self, id: str, email: str):
         self.id = id

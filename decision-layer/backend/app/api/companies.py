@@ -29,7 +29,7 @@ def _slugify(name: str) -> str:
 
 
 def _ensure_unique_slug(db: Session, base: str) -> str:
-    slug = _SLUG_RE.match(base) and base or _slugify(base)
+    slug = (_SLUG_RE.match(base) and base) or _slugify(base)
     candidate = slug
     suffix = 2
     while db.scalar(select(Company.id).where(Company.slug == candidate)) is not None:
@@ -156,9 +156,7 @@ async def company_summary(
         .group_by(Case.stage)
     ).all()
 
-    counts = {stage: 0 for stage in _STAGE_KEYS}
-    for stage, count in rows:
-        counts[stage] = count
+    counts = {stage: 0 for stage in _STAGE_KEYS} | {stage: count for stage, count in rows}
 
     pending = sum(v for stage, v in counts.items() if stage not in ("closed", "money_received"))
 
