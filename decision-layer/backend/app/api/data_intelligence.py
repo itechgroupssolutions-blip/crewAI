@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_company_context, get_current_user
+from app.core.rate_limit import check_limit
 from app.db.models import DataCleaningLog, DataFile, DataFileBlob, DataRow, DataSource, Profile
 from app.db.session import get_db
 from app.schemas import SourceCreate
@@ -165,6 +166,9 @@ async def upload_file(
     ctx = _company_or_404(company_id, current_user, db)
     if ctx.role not in ("admin", "analyst"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="File upload requires role: admin or analyst")
+
+    # Uploads are expensive + exfiltration-prone: 10 per company per minute.
+    check_limit("data_upload", f"company:{ctx.company.id}", 10, 60)
 
     original_name = file.filename or "upload"
     try:

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CompanyContext, get_company_ctx, get_current_user
+from app.core.rate_limit import check_limit
 from app.db.models import Company, Invitation, Profile, UserRole
 from app.db.session import get_db
 from app.schemas import (
@@ -37,6 +38,9 @@ async def create_invitation(
 ):
     if ctx.role != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Requires role: admin")
+
+    # 20 invitations per company per minute — an admin rotating members is fine.
+    check_limit("invite_create", f"company:{ctx.company.id}", 20, 60)
 
     if payload.email.strip().lower() == current_user.email.lower():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Cannot invite yourself")
@@ -109,6 +113,10 @@ async def accept_invitation(
     match the invited email — tokens are delivered out-of-band and gated by
     identity, never by possession alone.
     """
+    # 20 token attempts per user per minute — invitation tokens are bearer
+    # secrets; throttle guessing and brute force.
+    check_limit("invite_accept", f"user:{current_user.id}", 20, 60)
+
     raw = payload.token.strip()
     hashed = hash_token(raw)
 

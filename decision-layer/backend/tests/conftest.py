@@ -26,10 +26,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.db.models import (  # noqa: E402
     AgentEvent,
-    DataCleaningLog,
-    DataFile,
-    DataRow,
-    DataSource,
     AgentMemory,
     AgentTask,
     BusinessUnit,
@@ -37,6 +33,10 @@ from app.db.models import (  # noqa: E402
     CaseMember,
     CaseStageHistory,
     Company,
+    DataCleaningLog,
+    DataFile,
+    DataRow,
+    DataSource,
     Invitation,
     Profile,
     UserBusinessUnit,

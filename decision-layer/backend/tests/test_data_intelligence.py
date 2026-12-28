@@ -7,10 +7,7 @@ Acceptance criteria (spec):
 """
 
 import io
-import json
-import uuid
 
-import pytest
 from openpyxl import Workbook
 
 from tests.conftest import create_company, new_user, user_headers
