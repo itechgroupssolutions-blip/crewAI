@@ -32,6 +32,20 @@ Migrations applied (project-managed): `0001_foundation` (baseline), `0002_agent_
 `pg_tables` + `pg_policies`). RLS is enabled on all tables; 36 phase-2/3 policies + 2
 data_file_blobs policies.
 
+## Security hardening (2026-12-25, live)
+
+- Backend: security headers (HSTS, nosniff, DENY frames, referrer/permissions policy, restrictive CSP),
+  `X-Request-ID` propagation, structured JSON logging with secret redaction, global error envelope,
+  sliding-window rate limiting (uploads/invitations/connectors), `/readyz` readiness probe.
+- Frontend: prod-only security headers via `next.config.mjs` (strict CSP incl. API origin, HSTS,
+  frame-ancestors, nosniff, Referrer-Policy, Permissions-Policy).
+- Dependency audits: backend runtime deps clean via pip-audit; frontend npm audit at 0 (postcss override).
+
+## External data sources (live)
+
+`http_rest` and `postgres` connectors (validated, bounded, credential-safe) with `/api/connectors`
+list + dry-run (`/api/connectors/{kind}/test`). See docs/external-data-sources.md.
+
 ## Notes
 
 - Backend is serverless: original file bytes live in the database (`data_file_blobs`),

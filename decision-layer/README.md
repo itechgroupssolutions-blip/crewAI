@@ -13,11 +13,13 @@ This document is the canonical entry point. See also:
 
 ## Status
 
-**Phase 1 — Architecture and foundation: BUILT. Phase 2 — Agent infrastructure: BUILT and verified (incl. case-workspace integration). Phase 3 — Data intelligence: BUILT and verified.**
+**Phase 1 — Architecture and foundation: BUILT. Phase 2 — Agent infrastructure: BUILT and verified. Phase 3 — Data intelligence: BUILT and verified. Production readiness — hardened and live (see TODO.md and docs/security.md).**
 
 - Supabase project `decision-layer` provisioned (`eu-west-1`, PostgreSQL 17), RLS + append-only stage-history trigger applied and verified.
-- FastAPI backend with JWT verification, company isolation, roles, invitations, the case workspace, a central agent orchestrator (task contracts, agent registry, permission-checked tool gateway, DAG scheduler with retries/timeouts/recovery, shared memory) **and** a data-intelligence module (CSV/XLSX ingestion with byte-for-byte original preservation, profiling, quality assessment, deterministic cleaning proposal, append-only transformation log) — tested (**75 tests**) and smoke-verified.
-- Next.js frontend: public homepage, sign-in/sign-up, authenticated shell (Overview, Cases, Agent Operations, Data Intelligence, Team, Settings), design tokens, live build.
+- FastAPI backend with JWT verification, company isolation, roles, invitations, the case workspace, a central agent orchestrator (task contracts, agent registry, permission-checked tool gateway, DAG scheduler with retries/timeouts/recovery, shared memory), a data-intelligence module (CSV/XLSX ingestion with byte-for-byte original preservation, profiling, quality assessment, deterministic cleaning proposal, append-only transformation log) **and** a pluggable external-source connector framework (`http_rest`, `postgres` — validated, bounded, credential-safe) — tested (**103 tests**) and smoke-verified.
+- Next.js frontend: public homepage, sign-in/sign-up, authenticated shell (Overview, Cases, Agent Operations, Data Intelligence, Team, Settings), security headers, live build.
+
+**Security + ops (production):** security headers middleware, request-ID propagation, structured JSON logging with secret redaction, global error envelope, sliding-window rate limiting on expensive endpoints, `/readyz` readiness probe — see `docs/security.md`. Runtime dependency audit clean (backend); frontend npm audit at 0.
 
 Later phases (data ingestion, financial engines, verification, decisions/ledger, reports) are explicitly out of scope for this phase and must not be started without sign-off.
 
@@ -119,6 +121,8 @@ select policyname from pg_policies where schemaname = 'public';
 
 ## What is NOT in this phase
 
-Financial engines (Phase 4), verification/risk (Phase 5), decisions/ledger (Phase 6), reports (Phase 7), hardening (Phase 8). Every authenticated navigation item for those phases shows a phase badge in the shell rather than a fake page.
+Financial engines (Phase 4), verification/risk (Phase 5), decisions/ledger (Phase 6), reports (Phase 7). Every authenticated navigation item for those phases shows a phase badge in the shell rather than a fake page.
+
+Production-readiness work (security hardening, readiness probes, connector framework) is done and the app is live — hardening/operations detail in `docs/security.md`, `docs/external-data-sources.md`, `docs/deployment.md`. Not shipped (honestly): vendor connectors (SAP/Oracle/ERP/banking/SFTP/object storage), invitation email delivery, SSO/SAML, distributed rate limiting, LLM-backed data agents. See TODO.md.
 
 Not tested (labeled NOT TESTED per the spec): real Supabase signup/signin flows in a deployed environment, Vercel/edge deployment, backend deployment to production (deferred — needs production Supabase credentials), mail delivery of invitation tokens, production database performance. See the Phase 1 and Phase 2 reports for the exact lists.
