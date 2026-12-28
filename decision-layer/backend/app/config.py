@@ -6,6 +6,7 @@ file is a credential, and nothing reads credentials from the repository.
 
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +34,16 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @model_validator(mode="after")
+    def _require_auth_config(self) -> "Settings":
+        """Fail fast at boot rather than at first authenticated request."""
+        if self.auth_mode == "supabase":
+            if not self.supabase_url:
+                raise ValueError("SUPABASE_URL is required when AUTH_MODE=supabase")
+            if not self.supabase_anon_key:
+                raise ValueError("SUPABASE_ANON_KEY is required when AUTH_MODE=supabase")
+        return self
 
 
 @lru_cache
