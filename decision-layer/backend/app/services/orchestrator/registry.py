@@ -12,6 +12,7 @@ data through the tool gateway; neither fabricates results.
 from __future__ import annotations
 
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel
@@ -35,6 +36,211 @@ class AgentExecutionError(Exception):
 
 
 Executor = Callable[[dict[str, Any], "GatewayContext"], dict[str, Any]]
+
+
+# ---------------------------------------------------------------------------
+# Phase 4 — financial intelligence + revenue assurance agents
+# ---------------------------------------------------------------------------
+
+def _parse_dataset_input(inputs: dict[str, Any]):
+    """Parse the caller-supplied financial dataset.
+
+    The dataset is caller-supplied structured data (string-typed amounts,
+    ISO dates). It is never fetched or fabricated by the agent; malformed
+    data raises AgentExecutionError so the orchestrator records a failed
+    attempt instead of crashing.
+    """
+    from app.services.financial.records import FinancialDataset, FinancialRecordError
+
+    dataset_payload = inputs.get("dataset")
+    if dataset_payload is None:
+        raise AgentExecutionError(
+            "dataset is required in inputs — the financial engines never fetch data "
+            "or fabricate records"
+        )
+    if not isinstance(dataset_payload, dict):
+        raise AgentExecutionError("dataset must be a mapping")
+    try:
+        return FinancialDataset.from_dict(dataset_payload)
+    except FinancialRecordError as exc:
+        raise AgentExecutionError(f"invalid financial dataset: {exc}") from exc
+
+
+def _as_of_input(inputs: dict[str, Any]):
+    """as_of date: explicit input wins; otherwise today (the run date)."""
+    from datetime import date as _date
+
+    raw = inputs.get("as_of")
+    if raw is None:
+        return _date.today(), "today"
+    return raw, "input"
+
+
+def _financial_intelligence_executor(inputs: dict[str, Any], ctx: GatewayContext) -> dict[str, Any]:
+    """Agent 2.3 — Financial Intelligence.
+
+    Reconciles financial records, analyses revenue/invoices/payments, receivables
+    ageing and customer balances, compares contracts vs deliveries vs invoices,
+    and returns variance explanations and unresolved differences. All calculations
+    run through the deterministic financial services — never an LLM.
+    """
+    from app.services.financial import contracts as contract_engine
+    from app.services.financial import invoices as inv_engine
+    from app.services.financial import reconciliation as recon_engine
+    from app.services.financial import variance as var_engine
+    from app.services.financial.serialization import json_safe
+
+    dataset = _parse_dataset_input(inputs)
+    as_of, as_of_source = _as_of_input(inputs)
+    try:
+        ageing = inv_engine.ageing_summary(dataset.invoices, dataset.payments, as_of)
+        revenue = inv_engine.revenue_summary(dataset)
+        balances = inv_engine.customer_balances(dataset.invoices, dataset.payments)
+        recon = recon_engine.reconcile_dataset(dataset)
+        compare = contract_engine.compare_dataset(dataset)
+    except Exception as exc:  # malformed dates / arithmetic must not crash the task
+        raise AgentExecutionError(str(exc)) from exc
+
+    # Revenue trend per currency (month-by-month invoice totals).
+    from app.services.financial.money import parse_money
+
+    month_totals: dict[str, dict[str, Decimal]] = {}
+    for inv in dataset.invoices:
+        key = inv.issue_date.strftime("%Y-%m")
+        by_month = month_totals.setdefault(inv.currency, {})
+        by_month[key] = (by_month.get(key, Decimal("0.00")) + parse_money(inv.amount)).quantize(Decimal("0.01"))
+    trends = {}
+    for currency, by_month in month_totals.items():
+        trends[currency] = var_engine.trend_series(
+            sorted(by_month.items(), key=lambda kv: kv[0]), currency
+        )
+
+    # Variance explanations from the contract comparison (deterministic).
+    variance_explanations = []
+    for c in compare["contracts"]:
+        cur = c["currency"]
+        variance_explanations.append({
+            "contract_id": c["contract_id"],
+            "customer": c["customer"],
+            "currency": cur,
+            "invoice_vs_contract_variance": c["invoice_vs_contract_variance"],
+            "delivered_value_vs_contract_variance": c["delivered_value_vs_contract_variance"],
+            "explanation": (
+                f"Contract {c['contract_id']}: invoiced "
+                f"{_money(c['invoiced_value'], cur)} vs contractual expectation "
+                f"{_money(c['expected_delivery_value'], cur)} "
+                f"(variance {_money(c['invoice_vs_contract_variance'], cur)}); "
+                f"delivered value {_money(c['actual_delivered_value'], cur)} "
+                f"(variance {_money(c['delivered_value_vs_contract_variance'], cur)})."
+            ),
+        })
+
+    # Every unresolved difference carries its source records.
+    unresolved = []
+    for section in ("orphan_payments", "unbilled_deliveries",
+                    "orphan_invoices", "unapplied_contracts"):
+        for item in recon[section]:
+            record_id = (item.get("payment_id") or item.get("delivery_id")
+                         or item.get("invoice_id") or item.get("contract_id"))
+            unresolved.append({
+                "difference_type": section,
+                "record_ids": [record_id],
+                "currency": item.get("currency"),
+                "amount": item.get("amount"),
+                "detail": item,
+            })
+
+    source_references = {
+        "invoice_ids": sorted(i.id for i in dataset.invoices),
+        "payment_ids": sorted(p.id for p in dataset.payments),
+        "delivery_ids": sorted(d.id for d in dataset.deliveries),
+        "contract_ids": sorted(c.id for c in dataset.contracts),
+    }
+
+    return json_safe({
+        "agent": "financial-intelligence",
+        "as_of": str(as_of) if not isinstance(as_of, str) else as_of,
+        "as_of_source": as_of_source,
+        "currencies": sorted({r for r in [inv.currency for inv in dataset.invoices]}),
+        "financial_summary": revenue,
+        "receivables_ageing": ageing,
+        "customer_balances": balances,
+        "revenue_trend": trends,
+        "contract_comparison": compare,
+        "variance_explanations": variance_explanations,
+        "reconciliation": recon["summary"],
+        "unresolved_differences": unresolved,
+        "calculations": [
+            {"reference": "invoices.py::revenue_summary",
+             "description": "per-currency invoiced/paid/discount/outstanding"},
+            {"reference": "invoices.py::ageing_summary", "description": "receivables ageing by currency"},
+            {"reference": "invoices.py::customer_balances", "description": "per-customer balances"},
+            {"reference": "contracts.py::compare_dataset",
+             "description": "contract vs delivery vs invoice comparison"},
+            {"reference": "reconciliation.py::reconcile_dataset",
+             "description": "cross-record difference detection"},
+            {"reference": "variance.py::trend_series",
+             "description": "month-by-month revenue trend"},
+        ],
+        "source_references": source_references,
+        "guardrail_notes": [
+            "All calculations ran through deterministic financial services; no LLM judged any number.",
+            "No cross-currency arithmetic was performed; totals are emitted per currency.",
+            "Unresolved differences are differences with records — never silently dropped.",
+        ],
+    })
+
+
+def _revenue_assurance_executor(inputs: dict[str, Any], ctx: GatewayContext) -> dict[str, Any]:
+    """Agent 2.4 — Revenue Assurance.
+
+    Runs the four initial revenue assurance rules over the caller-supplied
+    dataset. Every finding links to its source records and carries a
+    calculation reference. A detected issue is never a confirmed loss —
+    every finding defaults to 'suspected_exposure' awaiting human investigation.
+    """
+    from app.services.financial import assurance as assurance_engine
+    from app.services.financial.serialization import json_safe
+
+    dataset = _parse_dataset_input(inputs)
+    as_of, as_of_source = _as_of_input(inputs)
+    try:
+        findings = assurance_engine.run_rules(dataset, as_of)
+        exposure = assurance_engine.summarize(findings)
+    except Exception as exc:
+        raise AgentExecutionError(str(exc)) from exc
+
+    record_refs: set[str] = set()
+    for f in findings:
+        for rec in f.get("source_records", []):
+            rid = rec.get("id")
+            if rid:
+                record_refs.add(str(rid))
+
+    return json_safe({
+        "agent": "revenue-assurance",
+        "as_of": str(as_of) if not isinstance(as_of, str) else as_of,
+        "as_of_source": as_of_source,
+        "findings": findings,
+        "exposure_summary": exposure,
+        "rules_fired": sorted({f["rule"] for f in findings}),
+        "rule_count": 4,
+        "source_references": {"record_ids": sorted(record_refs)},
+        "guardrails": {
+            "detected_is_not_confirmed_loss": True,
+            "default_classification": assurance_engine.CLASS_SUSPECTED,
+            "never_combined_currencies": True,
+            "all_findings_linked_to_records": all(
+                f.get("source_records") for f in findings
+            ),
+        },
+    })
+
+
+def _money(amount, currency: str) -> str:
+    from app.services.financial.money import format_money
+    return format_money(amount, currency)
+
 
 
 # ---------------------------------------------------------------------------
@@ -122,6 +328,40 @@ def _register_builtins() -> dict[str, tuple[AgentSpec, Executor]]:
                 allowed_tools=["memory.write"],
             ),
             _memory_curator_executor,
+        ),
+        "financial-intelligence": (
+            AgentSpec(
+                id="financial-intelligence",
+                name="Financial Intelligence Agent",
+                description=(
+                    "Reconciles financial records, analyses revenue/invoices/payments, "
+                    "receivables ageing and customer balances, and compares contracts "
+                    "vs deliveries vs invoices. Deterministic financial engines only."
+                ),
+                version="1.0.0",
+                kind="financial-analyst",
+                capabilities=["reconciliation", "revenue-analysis", "ageing",
+                              "customer-balances", "contract-comparison"],
+                allowed_tools=[],
+            ),
+            _financial_intelligence_executor,
+        ),
+        "revenue-assurance": (
+            AgentSpec(
+                id="revenue-assurance",
+                name="Revenue Assurance Agent",
+                description=(
+                    "Runs the four initial revenue assurance rules (delivered-vs-invoiced, "
+                    "contractual-vs-actual-price, unauthorised discounts, overdue invoices) "
+                    "over caller-supplied financial records. Findings default to suspected "
+                    "exposure — never auto-confirmed losses."
+                ),
+                version="1.0.0",
+                kind="revenue-assurance",
+                capabilities=["detection", "exposure-prioritization"],
+                allowed_tools=[],
+            ),
+            _revenue_assurance_executor,
         ),
     }
 

@@ -251,7 +251,8 @@ def test_overview_counters_and_agents(client):
     assert out["pending"] == 2
     assert "memory-curator" in out["by_agent"]
     assert "case-stage-review" in out["by_agent"]
-    assert set(out["agents"]) == {"memory-curator", "case-stage-review"}
+    # Phase 2 shipped 2 agents; Phase 4 added 2 more — the Phase-2 set must be present
+    assert {"memory-curator", "case-stage-review"} <= set(out["agents"])
 
 
 def test_overview_agents_stats_shape_and_rates(client):

@@ -9,6 +9,17 @@ Principles (from the build spec): deterministic engines, no LLM-decided math,
 AI proposes / people approve, data preserved, no fabricated data, company
 isolation by default, evidence-backed decisions.
 
+## Phase 4 — Financial intelligence (BUILT — see docs/phase-4-report.md)
+- [x] Decimal-safe money primitives (parse/format/add/subtract/pct_change/same-currency assertion)
+- [x] Typed financial records (Invoice/Payment/Delivery/Contract/FinancialDataset) with strict validation
+- [x] Invoice & payment analysis (net vs gross, outstanding, receivables ageing, customer balances, revenue summary — approved discounts only net the receivable)
+- [x] Variance analysis (line/portfolio/margin/trend, per currency)
+- [x] Contract comparison engine (expected vs actual price, per contract + per-currency totals)
+- [x] Reconciliation engine (over/under payments, orphan payments, unbilled deliveries, orphan invoices, unapplied contracts — all record-linked)
+- [x] Revenue assurance rules (all four initial rules): delivered-vs-invoiced, contractual-vs-actual price, unauthorised discount, overdue invoice
+- [x] Agents 2.3 Financial Intelligence + 2.4 Revenue Assurance wired into the registry (deterministic, JSON-safe, fail-closed)
+- [x] 37 new tests — hand-verified (acceptance #7/#8/#9); full suite 140/140; ruff clean
+
 ## A. Security & user protection
 - [x] Security headers middleware on the backend (HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, restrictive CSP; no server header)
 - [x] Request-ID propagation (sanitized, `X-Request-ID`) + structured JSON logging without secret leakage (secrets redacted)

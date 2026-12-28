@@ -10,10 +10,11 @@ This document is the canonical entry point. See also:
 - [`docs/phase-1-report.md`](docs/phase-1-report.md) — Phase 1 build, test and verification report
 - [`docs/phase-2-report.md`](docs/phase-2-report.md) — Phase 2 build, test and verification report
 - [`docs/phase-3-report.md`](docs/phase-3-report.md) — Phase 3 build, test and verification report
+- [`docs/phase-4-report.md`](docs/phase-4-report.md) — Phase 4 build, test and verification report
 
 ## Status
 
-**Phase 1 — Architecture and foundation: BUILT. Phase 2 — Agent infrastructure: BUILT and verified. Phase 3 — Data intelligence: BUILT and verified. Production readiness — hardened and live (see TODO.md and docs/security.md).**
+**Phase 1 — Architecture and foundation: BUILT. Phase 2 — Agent infrastructure: BUILT and verified. Phase 3 — Data intelligence: BUILT and verified. Phase 4 — Financial intelligence: BUILT and verified. Production readiness — hardened and live (see TODO.md and docs/security.md).**
 
 - Supabase project `decision-layer` provisioned (`eu-west-1`, PostgreSQL 17), RLS + append-only stage-history trigger applied and verified.
 - FastAPI backend with JWT verification, company isolation, roles, invitations, the case workspace, a central agent orchestrator (task contracts, agent registry, permission-checked tool gateway, DAG scheduler with retries/timeouts/recovery, shared memory), a data-intelligence module (CSV/XLSX ingestion with byte-for-byte original preservation, profiling, quality assessment, deterministic cleaning proposal, append-only transformation log) **and** a pluggable external-source connector framework (`http_rest`, `postgres` — validated, bounded, credential-safe) — tested (**103 tests**) and smoke-verified.
@@ -21,7 +22,9 @@ This document is the canonical entry point. See also:
 
 **Security + ops (production):** security headers middleware, request-ID propagation, structured JSON logging with secret redaction, global error envelope, sliding-window rate limiting on expensive endpoints, `/readyz` readiness probe — see `docs/security.md`. Runtime dependency audit clean (backend); frontend npm audit at 0.
 
-Later phases (data ingestion, financial engines, verification, decisions/ledger, reports) are explicitly out of scope for this phase and must not be started without sign-off.
+**Phase 4 (financial intelligence):** deterministic engines under `backend/app/services/financial/` (money, records, invoice/payment analysis, variance, contract comparison, reconciliation, revenue assurance rules, JSON-safe output) wired to agents 2.3 (Financial Intelligence) and 2.4 (Revenue Assurance). Every calculation is decimal-safe, per-currency, and independently hand-verified — see `docs/phase-4-report.md`.
+
+Phase 5+ (verification, decisions/ledger, reports) are explicitly out of scope and must not be started without sign-off.
 
 ## Architecture
 
@@ -31,9 +34,10 @@ decision-layer/
   backend/               FastAPI · SQLAlchemy 2 · Pydantic v2
     app/api/             routers: auth, companies, invitations, cases, team, overview, orchestrator, data_intelligence
     app/db/              engine/session + SQLAlchemy models
-    app/services/        deterministic case stage machine, invitation tokens, orchestrator, data_intelligence
+    app/services/        deterministic case stage machine, invitation tokens, orchestrator, data_intelligence, financial
     app/services/orchestrator/  task contracts, agent registry, tool gateway, scheduler
     app/services/data_intelligence/  ingestion, profiling/quality, cleaning proposal + application
+    app/services/financial/        deterministic money, records, invoices/payments, variance, contracts, reconciliation, revenue assurance rules
     app/security.py      JWT verification (Supabase Auth API, or local in tests)
     tests/               pytest suite (SQLite)
   frontend/              Next.js 15 · React 19 · TypeScript · Tailwind CSS
