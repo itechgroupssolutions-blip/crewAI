@@ -45,6 +45,22 @@ async def create_invitation(
     if payload.email.strip().lower() == current_user.email.lower():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Cannot invite yourself")
 
+    # A pending (unused + unexpired) invitation already exists: do not mint a
+    # second valid token for the same address — the admin should resend/revoke.
+    pending = db.scalar(
+        select(Invitation).where(
+            Invitation.company_id == ctx.company.id,
+            Invitation.email == payload.email.strip().lower(),
+            Invitation.used_at.is_(None),
+            Invitation.expires_at > datetime.now(),
+        )
+    )
+    if pending is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="A pending invitation already exists for this email",
+        )
+
     expires_at = datetime.now() + timedelta(days=payload.expires_in_days)
     raw_token, prefix, hashed = generate_token()
 

@@ -70,7 +70,7 @@ class CompanyResponse(BaseModel):
 class InvitationCreate(BaseModel):
     email: EmailStr
     role: str
-    expires_in_days: int = Field(default=7, ge=1, le=14)
+    expires_in_days: int = Field(default=7, ge=1, le=7)
 
     @field_validator("role")
     @classmethod

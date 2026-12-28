@@ -43,6 +43,16 @@ class Settings(BaseSettings):
                 raise ValueError("SUPABASE_URL is required when AUTH_MODE=supabase")
             if not self.supabase_anon_key:
                 raise ValueError("SUPABASE_ANON_KEY is required when AUTH_MODE=supabase")
+        if self.auth_mode == "test":
+            # Test mode is for local development and unit tests — never for
+            # anything exposed beyond the developer's machine. The default
+            # documented secret must never silently stand in for a real one.
+            if self.test_jwt_secret == "change-me-local-test-secret":  # noqa: S105
+                raise ValueError(
+                    "TEST_JWT_SECRET must be set to a secret (>= 32 bytes) when AUTH_MODE=test"
+                )
+            if len(self.test_jwt_secret) < 32:
+                raise ValueError("TEST_JWT_SECRET must be at least 32 characters")
         return self
 
 

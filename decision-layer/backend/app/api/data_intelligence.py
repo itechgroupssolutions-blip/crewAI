@@ -170,7 +170,7 @@ async def upload_file(
     # Uploads are expensive + exfiltration-prone: 10 per company per minute.
     check_limit("data_upload", f"company:{ctx.company.id}", 10, 60)
 
-    original_name = file.filename or "upload"
+    original_name = sanitize_upload_filename(file.filename or "upload")
     try:
         content = await file.read(21 * 1024 * 1024 + 2)
     finally:
@@ -210,7 +210,7 @@ async def upload_file(
         id=file_id,
         company_id=ctx.company.id,
         source_id=source.id if source else None,
-        original_name=original_name.strip()[:500],
+        original_name=original_name[:500],
         content_type=file.content_type or "application/octet-stream",
         file_format=parsed.file_format,
         size_bytes=parsed.size_bytes,
