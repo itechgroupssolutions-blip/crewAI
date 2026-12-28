@@ -29,8 +29,9 @@ Both deploy from branch `arena/bd41426a-crewai` (production target). Both are on
 
 Migrations applied (project-managed): `0001_foundation` (baseline), `0002_agent_infrastructure`,
 `0003_data_intelligence`, `0004_data_file_blobs` (applied 2026-12-25, verified via
-`pg_tables` + `pg_policies`). RLS is enabled on all tables; 36 phase-2/3 policies + 2
-data_file_blobs policies.
+`pg_tables` + `pg_policies`). `0005_evidence_verification` is written but NOT yet applied
+(deferred deploy). RLS is enabled on all tables; 36 phase-2/3 policies + 2 data_file_blobs
++ 8 phase-5 policies.
 
 ## Security hardening (2026-12-25, live)
 

@@ -11,6 +11,7 @@ and logs every invocation to the events table.
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime
 from typing import Any
@@ -18,12 +19,38 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import AgentMemory, Case, CaseMember, CaseStageHistory
+from app.db.models import (
+    AgentMemory,
+    Case,
+    CaseMember,
+    CaseStageHistory,
+    EvidenceItem,
+    InvestigationReport,
+    RiskAssessment,
+    VerificationResult,
+)
+from app.services.evidence import serialize_evidence
 
 TOOL_SPECS: dict[str, dict[str, Any]] = {
     "case.read": {"description": "Read a case: stage, members, history count", "granted": ["case-stage-review"]},
     "memory.write": {"description": "Record an observation into shared memory", "granted": ["memory-curator"]},
     "memory.read": {"description": "Read shared memory", "granted": ["memory-curator"]},
+    "evidence.list": {
+        "description": "Read evidence records linked to this task's case",
+        "granted": ["investigation", "risk-assessment", "verification"],
+    },
+    "investigation.report": {
+        "description": "Record an investigation report for a finding",
+        "granted": ["investigation"],
+    },
+    "risk.assessment": {
+        "description": "Record a risk assessment for a finding",
+        "granted": ["risk-assessment"],
+    },
+    "verification.result": {
+        "description": "Record a verification result for a finding",
+        "granted": ["verification"],
+    },
 }
 
 
@@ -43,6 +70,7 @@ class ToolGateway:
         agent_type: str,
         case_id: str | None,
         granted_tools: list[str],
+        created_by: str | None = None,
     ):
         self.db = db
         self.company_id = company_id
@@ -50,6 +78,14 @@ class ToolGateway:
         self.agent_type = agent_type
         self.case_id = case_id
         self.granted_tools = set(granted_tools)
+        # the user who created the task — reports record this identity, not a fake uuid
+        self.created_by = created_by
+
+    def _created_by_uuid(self) -> uuid.UUID:
+        try:
+            return uuid.UUID(self.created_by) if self.created_by else uuid.uuid4()
+        except ValueError:
+            return uuid.uuid4()
 
     # ------------------------------------------------------------------
     # Public API
@@ -143,3 +179,116 @@ class ToolGateway:
             }
             for r in rows
         ]
+
+    # ------------------------------------------------------------------
+    # Phase 5 — investigation, risk assessment & verification tools
+    # ------------------------------------------------------------------
+    def _tool_evidence_list(self, args: dict[str, Any]) -> list[dict]:
+        case_id_raw = args.get("case_id") or self.case_id
+        finding_key = args.get("finding_key")
+        stmt = select(EvidenceItem).where(EvidenceItem.company_id == uuid.UUID(self.company_id))
+        if case_id_raw:
+            stmt = stmt.where(EvidenceItem.case_id == uuid.UUID(case_id_raw))
+        if finding_key:
+            stmt = stmt.where(EvidenceItem.finding_key == finding_key)
+        stmt = stmt.order_by(EvidenceItem.created_at.desc()).limit(100)
+        return [serialize_evidence(r) for r in self.db.execute(stmt).scalars().all()]
+
+    def _tool_investigation_report(self, args: dict[str, Any]) -> str:
+        """Record (replace) an investigation report for this task."""
+        finding_key = args.get("finding_key")
+        if not finding_key:
+            raise GatewayError("investigation.report", "finding_key is required")
+        case_id_raw = args.get("case_id") or self.case_id
+        case_id = uuid.UUID(case_id_raw) if case_id_raw else None
+        # replace semantics for re-runs: one report per (task, finding)
+        existing = self.db.execute(
+            select(InvestigationReport).where(
+                InvestigationReport.company_id == uuid.UUID(self.company_id),
+                InvestigationReport.agent_task_id == uuid.UUID(self.task_id),
+                InvestigationReport.finding_key == finding_key,
+            )
+        ).scalars().all()
+        for r in existing:
+            self.db.delete(r)
+        row = InvestigationReport(
+            id=uuid.uuid4(),
+            company_id=uuid.UUID(self.company_id),
+            case_id=case_id,
+            finding_key=finding_key,
+            agent_task_id=uuid.UUID(self.task_id),
+            status=str(args.get("status", "insufficient_evidence")),
+            confirmed_facts_json=json.dumps(args.get("confirmed_facts", [])),
+            supported_interpretations_json=json.dumps(args.get("supported_interpretations", [])),
+            unverified_hypotheses_json=json.dumps(args.get("unverified_hypotheses", [])),
+            missing_information_json=json.dumps(args.get("missing_information", [])),
+            root_causes_json=json.dumps(args.get("root_causes", [])),
+            created_by=self._created_by_uuid(),
+            created_at=datetime.now(),
+        )
+        self.db.add(row)
+        self.db.flush()
+        return str(row.id)
+
+    def _tool_risk_assessment(self, args: dict[str, Any]) -> str:
+        """Record (replace) a risk assessment for this task."""
+        finding_key = args.get("finding_key")
+        if not finding_key:
+            raise GatewayError("risk.assessment", "finding_key is required")
+        case_id_raw = args.get("case_id") or self.case_id
+        case_id = uuid.UUID(case_id_raw) if case_id_raw else None
+        existing = self.db.execute(
+            select(RiskAssessment).where(
+                RiskAssessment.company_id == uuid.UUID(self.company_id),
+                RiskAssessment.agent_task_id == uuid.UUID(self.task_id),
+                RiskAssessment.finding_key == finding_key,
+            )
+        ).scalars().all()
+        for r in existing:
+            self.db.delete(r)
+        row = RiskAssessment(
+            id=uuid.uuid4(),
+            company_id=uuid.UUID(self.company_id),
+            case_id=case_id,
+            finding_key=finding_key,
+            agent_task_id=uuid.UUID(self.task_id),
+            overall=str(args.get("overall", "medium")),
+            factors_json=json.dumps(args.get("factors", {})),
+            created_by=self._created_by_uuid(),
+            created_at=datetime.now(),
+        )
+        self.db.add(row)
+        self.db.flush()
+        return str(row.id)
+
+    def _tool_verification_result(self, args: dict[str, Any]) -> str:
+        """Record (replace) a verification result for this task."""
+        finding_key = args.get("finding_key")
+        if not finding_key:
+            raise GatewayError("verification.result", "finding_key is required")
+        case_id_raw = args.get("case_id") or self.case_id
+        case_id = uuid.UUID(case_id_raw) if case_id_raw else None
+        existing = self.db.execute(
+            select(VerificationResult).where(
+                VerificationResult.company_id == uuid.UUID(self.company_id),
+                VerificationResult.agent_task_id == uuid.UUID(self.task_id),
+                VerificationResult.finding_key == finding_key,
+            )
+        ).scalars().all()
+        for r in existing:
+            self.db.delete(r)
+        row = VerificationResult(
+            id=uuid.uuid4(),
+            company_id=uuid.UUID(self.company_id),
+            case_id=case_id,
+            finding_key=finding_key,
+            agent_task_id=uuid.UUID(self.task_id),
+            verdict=str(args.get("verdict", "unable_to_verify")),
+            checks_json=json.dumps(args.get("checks", {})),
+            details_json=json.dumps(args.get("details", {})),
+            created_by=self._created_by_uuid(),
+            created_at=datetime.now(),
+        )
+        self.db.add(row)
+        self.db.flush()
+        return str(row.id)

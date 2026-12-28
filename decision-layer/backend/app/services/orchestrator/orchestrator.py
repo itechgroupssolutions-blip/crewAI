@@ -381,6 +381,7 @@ class Orchestrator:
                 task.agent_type,
                 str(task.case_id) if task.case_id else None,
                 spec.allowed_tools,
+                str(task.created_by),
             )
             context = GatewayContext(
                 gateway,

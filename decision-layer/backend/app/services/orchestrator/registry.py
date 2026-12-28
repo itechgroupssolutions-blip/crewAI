@@ -243,6 +243,154 @@ def _money(amount, currency: str) -> str:
 
 
 
+
+
+# ---------------------------------------------------------------------------
+# Phase 5 — investigation, risk assessment & independent verification
+# ---------------------------------------------------------------------------
+
+def _investigation_executor(inputs: dict[str, Any], ctx: GatewayContext) -> dict[str, Any]:
+    """Agent 2.5 — Financial Investigation.
+
+    Deterministically traces a finding: confirmed facts, supported
+    interpretations, unverified hypotheses (labelled unverified), missing
+    information and root causes. Every conclusion references supporting
+    records; nothing is invented.
+    """
+    from app.services.evidence import finding_fingerprint
+    from app.services.financial.serialization import json_safe
+    from app.services.investigation import investigate_finding
+
+    findings = inputs.get("findings")
+    if not isinstance(findings, list) or not findings:
+        raise AgentExecutionError("findings is required — a non-empty list of findings")
+
+    evidence = ctx.gateway.call("evidence.list", {"case_id": ctx.case_id or inputs.get("case_id")})
+    evidence_by_finding: dict[str, list[dict]] = {}
+    for item in evidence:
+        evidence_by_finding.setdefault(str(item.get("finding_key")), []).append(item)
+
+    reports = []
+    for finding in findings:
+        fp = finding_fingerprint(finding)
+        matching = evidence_by_finding.get(fp, [])
+        report = investigate_finding(finding, matching, as_of=inputs.get("as_of"))
+        ctx.gateway.call("investigation.report", {
+            "finding_key": fp,
+            "status": report["status"],
+            "confirmed_facts": report["confirmed_facts"],
+            "supported_interpretations": report["supported_interpretations"],
+            "unverified_hypotheses": report["unverified_hypotheses"],
+            "missing_information": report["missing_information"],
+            "root_causes": report["root_causes"],
+        })
+        reports.append(report)
+
+    return json_safe({
+        "agent": "investigation",
+        "report_count": len(reports),
+        "findings": reports,
+        "guardrails": [
+            "Confirmed facts are facts the finding itself states; hypotheses are explicitly labelled unverified.",
+            "Every conclusion references source records — nothing is fabricated.",
+            "Findings with no evidence on file report 'insufficient_evidence', not 'ready_for_review'.",
+        ],
+    })
+
+
+def _risk_assessment_executor(inputs: dict[str, Any], ctx: GatewayContext) -> dict[str, Any]:
+    """Agent 2.7 — Risk Intelligence.
+
+    Deterministic risk factors for findings — materiality, likelihood, evidence
+    strength, operational urgency and control weakness, each disclosed. Never an
+    unexplained score; never an approval.
+    """
+    from app.services.evidence import finding_fingerprint
+    from app.services.financial.serialization import json_safe
+    from app.services.risk import assess_finding
+
+    findings = inputs.get("findings")
+    if not isinstance(findings, list) or not findings:
+        raise AgentExecutionError("findings is required — a non-empty list of findings")
+
+    evidence = ctx.gateway.call("evidence.list", {"case_id": ctx.case_id or inputs.get("case_id")})
+    evidence_by_finding: dict[str, list[dict]] = {}
+    for item in evidence:
+        evidence_by_finding.setdefault(str(item.get("finding_key")), []).append(item)
+
+    assessments = []
+    for finding in findings:
+        fp = finding_fingerprint(finding)
+        matching = evidence_by_finding.get(fp, [])
+        assessment = assess_finding(finding, matching, findings, inputs.get("as_of"))
+        ctx.gateway.call("risk.assessment", {
+            "finding_key": fp,
+            "overall": assessment["overall"],
+            "factors": {
+                "materiality": assessment["materiality"],
+                "likelihood": assessment["likelihood"],
+                "evidence_strength": assessment["evidence_strength"],
+                "operational_urgency": assessment["operational_urgency"],
+                "control_weakness": assessment["control_weakness"],
+            },
+        })
+        assessments.append(assessment)
+
+    return json_safe({
+        "agent": "risk-assessment",
+        "assessment_count": len(assessments),
+        "findings": assessments,
+        "guardrails": [
+            "Every factor is disclosed — no unexplained AI-generated score.",
+            "Materiality is per currency; amounts are never combined across currencies.",
+            "Risk assessment is advisory — never an approval.",
+        ],
+    })
+
+
+def _verification_executor(inputs: dict[str, Any], ctx: GatewayContext) -> dict[str, Any]:
+    """Agent 2.10 — Independent Verification.
+
+    Re-derives the finding's material facts through an independent code path,
+    checks classification and currency consistency, and records the verdict
+    (verified / verified_with_limitations / requires_additional_evidence /
+    rejected / unable_to_verify). Never approves anything.
+    """
+    from app.services.evidence import finding_fingerprint
+    from app.services.financial.serialization import json_safe
+    from app.services.verification import verify_finding
+
+    finding = inputs.get("finding")
+    if not isinstance(finding, dict) or not finding:
+        raise AgentExecutionError("finding is required — a single finding object")
+    dataset = inputs.get("dataset")
+    if not isinstance(dataset, dict):
+        raise AgentExecutionError("dataset is required — the records the finding derives from")
+
+    fp = finding_fingerprint(finding)
+    evidence = ctx.gateway.call("evidence.list", {"finding_key": fp})
+    result = verify_finding(finding, dataset, evidence, inputs.get("as_of"))
+
+    ctx.gateway.call("verification.result", {
+        "finding_key": fp,
+        "verdict": result["verdict"],
+        "checks": result["checks"],
+        "details": {"reasons": result["reasons"], **result["details"]},
+    })
+
+    return json_safe({
+        "agent": "verification",
+        "verdict": result["verdict"],
+        "finding_key": fp,
+        "checks": result["checks"],
+        "reasons": result["reasons"],
+        "guardrails": [
+            "Verification re-derives the arithmetic independently — never trusts the assurance agent's output.",
+            "A detected issue is never auto-confirmed; a 'verified' verdict is advisory for human review.",
+        ],
+    })
+
+
 # ---------------------------------------------------------------------------
 # Built-in agents
 # ---------------------------------------------------------------------------
@@ -345,6 +493,53 @@ def _register_builtins() -> dict[str, tuple[AgentSpec, Executor]]:
                 allowed_tools=[],
             ),
             _financial_intelligence_executor,
+        ),
+        "investigation": (
+            AgentSpec(
+                id="investigation",
+                name="Financial Investigation Agent",
+                description=(
+                    "Traces a finding's confirmed facts, supported interpretations, "
+                    "unverified hypotheses, missing information and root causes. "
+                    "Deterministic — every conclusion references its source records."
+                ),
+                version="1.0.0",
+                kind="investigation",
+                capabilities=["investigation", "root-cause", "missing-evidence"],
+                allowed_tools=["evidence.list", "investigation.report"],
+            ),
+            _investigation_executor,
+        ),
+        "risk-assessment": (
+            AgentSpec(
+                id="risk-assessment",
+                name="Risk Intelligence Agent",
+                description=(
+                    "Deterministic risk factors for findings — materiality (per currency), "
+                    "likelihood, evidence strength, operational urgency and control weakness. "
+                    "Never an unexplained score."
+                ),
+                version="1.0.0",
+                kind="risk",
+                capabilities=["risk", "prioritization"],
+                allowed_tools=["evidence.list", "risk.assessment"],
+            ),
+            _risk_assessment_executor,
+        ),
+        "verification": (
+            AgentSpec(
+                id="verification",
+                name="Independent Verification Agent",
+                description=(
+                    "Re-derives the material facts of a finding through an independent code path "
+                    "and records the verdict. Never approves anything."
+                ),
+                version="1.0.0",
+                kind="verification",
+                capabilities=["verification"],
+                allowed_tools=["evidence.list", "verification.result"],
+            ),
+            _verification_executor,
         ),
         "revenue-assurance": (
             AgentSpec(

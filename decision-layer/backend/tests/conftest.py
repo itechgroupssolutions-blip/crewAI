@@ -37,10 +37,14 @@ from app.db.models import (  # noqa: E402
     DataFile,
     DataRow,
     DataSource,
+    EvidenceItem,
+    InvestigationReport,
     Invitation,
     Profile,
+    RiskAssessment,
     UserBusinessUnit,
     UserRole,
+    VerificationResult,
 )
 from app.db.session import _SessionFactory, init_db  # noqa: E402 - import order is deliberate
 from app.main import app  # noqa: E402 - application import must follow env setup
@@ -56,7 +60,7 @@ def clean_tables():
     yield
     db = _SessionFactory()
     try:
-        for table in (AgentEvent.__table__, AgentMemory.__table__, AgentTask.__table__, CaseStageHistory.__table__, CaseMember.__table__, Case.__table__, DataCleaningLog.__table__, DataFile.__table__, DataRow.__table__, DataSource.__table__, Invitation.__table__, UserRole.__table__, UserBusinessUnit.__table__, BusinessUnit.__table__, Profile.__table__, Company.__table__):
+        for table in (EvidenceItem.__table__, InvestigationReport.__table__, RiskAssessment.__table__, VerificationResult.__table__, AgentEvent.__table__, AgentMemory.__table__, AgentTask.__table__, CaseStageHistory.__table__, CaseMember.__table__, Case.__table__, DataCleaningLog.__table__, DataFile.__table__, DataRow.__table__, DataSource.__table__, Invitation.__table__, UserRole.__table__, UserBusinessUnit.__table__, BusinessUnit.__table__, Profile.__table__, Company.__table__):
             db.execute(table.delete())
         db.commit()
     finally:

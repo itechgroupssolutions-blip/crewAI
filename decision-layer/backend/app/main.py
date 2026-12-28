@@ -7,7 +7,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api import auth, cases, companies, connectors, data_intelligence, invitations, orchestrator, overview, team
+from app.api import (
+    auth,
+    cases,
+    companies,
+    connectors,
+    data_intelligence,
+    evidence,
+    invitations,
+    orchestrator,
+    overview,
+    team,
+)
 from app.config import get_settings
 from app.core.errors import global_exception_handler
 from app.core.logging import setup_logging
@@ -84,6 +95,7 @@ app.include_router(invitations.router, prefix="/api")
 app.include_router(cases.router, prefix="/api")
 app.include_router(team.router, prefix="/api")
 app.include_router(overview.router, prefix="/api")
+app.include_router(evidence.router, prefix="")
 app.include_router(orchestrator.router, prefix="/api")
 app.include_router(data_intelligence.router, prefix="/api")
 app.include_router(connectors.router, prefix="/api")

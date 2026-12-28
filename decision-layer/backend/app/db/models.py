@@ -152,7 +152,9 @@ class AgentTask(Base):
     __tablename__ = "agent_tasks"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
-    company_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
     case_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("cases.id", ondelete="CASCADE"), nullable=True, index=True
     )
@@ -183,7 +185,9 @@ class AgentEvent(Base):
     __tablename__ = "agent_events"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
-    company_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
     task_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("agent_tasks.id", ondelete="CASCADE"), index=True)
     seq: Mapped[int] = mapped_column(nullable=False, index=True)
     event: Mapped[str] = mapped_column(String(64), index=True)
@@ -195,7 +199,9 @@ class AgentMemory(Base):
     __tablename__ = "agent_memory"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
-    company_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
     case_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("cases.id", ondelete="CASCADE"), nullable=True, index=True
     )
@@ -217,7 +223,9 @@ class DataSource(Base):
     __tablename__ = "data_sources"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
-    company_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
@@ -232,7 +240,9 @@ class DataFile(Base):
     __tablename__ = "data_files"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
-    company_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
     source_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("data_sources.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -299,12 +309,143 @@ class DataCleaningLog(Base):
     __tablename__ = "data_cleaning_log"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
-    company_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
     file_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("data_files.id", ondelete="CASCADE"), index=True)
     seq: Mapped[int] = mapped_column(nullable=False, index=True)
     action: Mapped[str] = mapped_column(String(64))
     column_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
     detail_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     reversible: Mapped[bool] = mapped_column(default=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now())
+
+
+# ---------------------------------------------------------------------------
+# Phase 5 — investigation & verification
+# ---------------------------------------------------------------------------
+class EvidenceItem(Base):
+    """Append-only evidence record tied to a finding fingerprint.
+
+    Evidence is the traceable support for a finding: what was claimed, from
+    which source records, and by whom. It is never rewritten — a correction
+    is a new record (the investigation report lists missing evidence).
+    """
+
+    __tablename__ = "evidence_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    finding_key: Mapped[str] = mapped_column(String(512), index=True)
+    claim: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(32))  # supporting | contradicting | missing_evidence
+    source_records_json: Mapped[str] = mapped_column(Text, default="[]")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now())
+
+
+class InvestigationReport(Base):
+    """Deterministic investigation report for one finding.
+
+    Every conclusion carries its source records; hypotheses are explicitly
+    labelled unverified and are never presented as facts.
+    """
+
+    __tablename__ = "investigation_reports"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "agent_task_id", "finding_key",
+            name="uq_investigation_reports_task_finding",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    finding_key: Mapped[str] = mapped_column(String(512), index=True)
+    agent_task_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("agent_tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(48))
+    confirmed_facts_json: Mapped[str] = mapped_column(Text, default="[]")
+    supported_interpretations_json: Mapped[str] = mapped_column(Text, default="[]")
+    unverified_hypotheses_json: Mapped[str] = mapped_column(Text, default="[]")
+    missing_information_json: Mapped[str] = mapped_column(Text, default="[]")
+    root_causes_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now())
+
+
+class RiskAssessment(Base):
+    """Deterministic risk assessment for one finding — factors, never magic scores."""
+
+    __tablename__ = "risk_assessments"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "agent_task_id", "finding_key",
+            name="uq_risk_assessments_task_finding",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    finding_key: Mapped[str] = mapped_column(String(512), index=True)
+    agent_task_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("agent_tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    overall: Mapped[str] = mapped_column(String(16))  # low | medium | high
+    factors_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now())
+
+
+class VerificationResult(Base):
+    """Independent verification of a finding — the outcome of the verification gate.
+
+    verdict is one of: verified | verified_with_limitations |
+    requires_additional_evidence | rejected | unable_to_verify.
+    """
+
+    __tablename__ = "verification_results"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "agent_task_id", "finding_key",
+            name="uq_verification_results_task_finding",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    finding_key: Mapped[str] = mapped_column(String(512), index=True)
+    agent_task_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("agent_tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    verdict: Mapped[str] = mapped_column(String(48))
+    checks_json: Mapped[str] = mapped_column(Text, default="{}")
+    details_json: Mapped[str] = mapped_column(Text, default="{}")
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now())
