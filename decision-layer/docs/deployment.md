@@ -4,8 +4,8 @@
 
 | Surface | Project | Deployment | URL |
 |---|---|---|---|
-| Frontend | `decision-layer-frontend` (`prj_B52fnpbFdspRQEimeKVngSgkj4Hq`) | `dpl_EPrpGZ2ZgwFK5RGn8Us7j9zyzC5B` (READY/PROMOTED) | https://decision-layer-frontend.vercel.app |
-| Backend | `decision-layer-backend` (`prj_xrOpUoJQ7DclyrlMqgadZe5iYuhY`) | `dpl_JBDwxxcNB9PSwUvYWczT2cbJWbV8` (READY/PROMOTED, fastapi) | https://decision-layer-backend.vercel.app |
+| Frontend | `decision-layer-frontend` (`prj_B52fnpbFdspRQEimeKVngSgkj4Hq`) | `dpl_GoxaDRHMqccAB3mXPs6kq446GC8L` (READY/PROMOTED) | https://decision-layer-frontend.vercel.app |
+| Backend | `decision-layer-backend` (`prj_xrOpUoJQ7DclyrlMqgadZe5iYuhY`) | `dpl_G67gdnkNtiKGBuTbE9CVfaxjr6rc` (READY/PROMOTED, fastapi) | https://decision-layer-backend.vercel.app |
 
 Both deploy from branch `arena/bd41426a-crewai` (production target). Both are on the
 "Silicone" team (`team_4ka7cqCemdbnrnTApSDCZkWv`).
