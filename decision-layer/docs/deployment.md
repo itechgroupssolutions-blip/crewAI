@@ -5,7 +5,7 @@
 | Surface | Project | Deployment | URL |
 |---|---|---|---|
 | Frontend | `decision-layer-frontend` (`prj_B52fnpbFdspRQEimeKVngSgkj4Hq`) | `dpl_GoxaDRHMqccAB3mXPs6kq446GC8L` (READY/PROMOTED) | https://decision-layer-frontend.vercel.app |
-| Backend | `decision-layer-backend` (`prj_xrOpUoJQ7DclyrlMqgadZe5iYuhY`) | `dpl_FcShbx7KMNXGwy1kFtaaKkUMPki7` (READY/PROMOTED, fastapi, sha `2965614` — Phase 4) | https://decision-layer-backend.vercel.app |
+| Backend | `decision-layer-backend` (`prj_xrOpUoJQ7DclyrlMqgadZe5iYuhY`) | `dpl_G588k26Vzz6shRDuf28dhFuBVMD9` (READY/PROMOTED, fastapi, sha `b518673` — Phase 5) | https://decision-layer-backend.vercel.app |
 
 Both deploy from branch `arena/bd41426a-crewai` (production target). Both are on the
 "Silicone" team (`team_4ka7cqCemdbnrnTApSDCZkWv`).
@@ -29,9 +29,9 @@ Both deploy from branch `arena/bd41426a-crewai` (production target). Both are on
 
 Migrations applied (project-managed): `0001_foundation` (baseline), `0002_agent_infrastructure`,
 `0003_data_intelligence`, `0004_data_file_blobs` (applied 2026-12-25, verified via
-`pg_tables` + `pg_policies`). `0005_evidence_verification` is written but NOT yet applied
-(deferred deploy). RLS is enabled on all tables; 36 phase-2/3 policies + 2 data_file_blobs
-+ 8 phase-5 policies.
+`pg_tables` + `pg_policies`), `0005_evidence_verification` (applied 2026-12-28, verified via
+`pg_tables` + `pg_policies` — 4 tables, RLS enabled, 8 phase-5 policies). RLS is enabled on
+all 21 tables; 36 phase-2/3 policies + 2 data_file_blobs + 8 phase-5 policies = 46 total.
 
 ## Security hardening (2026-12-25, live)
 

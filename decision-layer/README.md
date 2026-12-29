@@ -108,7 +108,7 @@ The canonical schema lives in `database/migrations/` and is applied to Supabase 
 - `0002_agent_infrastructure.sql` — Phase 2: `agent_tasks`, `agent_events` (append-only), `agent_memory` + RLS member-read policies. **Not yet applied** — requires the production Supabase credentials and deployment.
 - `0003_data_intelligence.sql` — Phase 3: `data_sources`, `data_files`, `data_rows`, `data_cleaning_log` (append-only) + RLS member-read / admin-analyst-write policies. **Not yet applied** — same deferred-deploy constraint.
 - `0004_data_file_blobs.sql` — Phase 4: `data_file_blobs` (original bytes stored in-DB, hash-verified).
-- `0005_evidence_verification.sql` — Phase 5: `evidence_items` (append-only), `investigation_reports`, `risk_assessments`, `verification_results` (replace-one-per-task-finding) + RLS member-read / admin-analyst-write policies. **Not yet applied** — same deferred-deploy constraint.
+- `0005_evidence_verification.sql` — Phase 5: `evidence_items` (append-only), `investigation_reports`, `risk_assessments`, `verification_results` (replace-one-per-task-finding) + RLS member-read / admin-analyst-write policies. **Applied 2026-12-28** to production (verified: 4 tables, RLS, 8 policies).
 
 After provisioning, verify with:
 
