@@ -384,3 +384,71 @@ export function dataFileStatusLabel(status: string): string {
   };
   return labels[status] ?? status;
 }
+
+/* ------------------------------------------------------------------- */
+/* Phase 5 — evidence & verification                                    */
+/* ------------------------------------------------------------------- */
+
+export interface EvidenceItem {
+  id: string;
+  company_id: string;
+  case_id: string | null;
+  finding_key: string;
+  claim: string;
+  category: string; // supporting | contradicting | missing_evidence
+  source_records: Array<Record<string, unknown>>;
+  note: string | null;
+  created_by: string;
+  created_at: string | null;
+}
+
+export interface VerificationGateResponse {
+  gate: string; // passed | failed | insufficient_evidence
+  total_findings: number;
+  verified: number;
+  verified_with_limitations: number;
+  requires_additional_evidence: number;
+  rejected: number;
+  unable_to_verify: number;
+  evidence_items: number;
+  summary: string;
+  note: string;
+}
+
+export const EVIDENCE_CATEGORIES = [
+  "supporting",
+  "contradicting",
+  "missing_evidence",
+] as const;
+
+export type EvidenceCategory = (typeof EVIDENCE_CATEGORIES)[number];
+
+export function evidenceCategoryLabel(category: string): string {
+  const labels: Record<string, string> = {
+    supporting: "Supporting",
+    contradicting: "Contradicting",
+    missing_evidence: "Missing evidence",
+  };
+  return labels[category] ?? category;
+}
+
+export const EVIDENCE_CATEGORY_STYLES: Record<string, string> = {
+  supporting: "border-teal/40 bg-teal/10 text-teal",
+  contradicting: "border-danger/40 bg-danger/10 text-danger",
+  missing_evidence: "border-gold/50 bg-gold/15 text-navy",
+};
+
+export function gateStatusLabel(gate: string): string {
+  const labels: Record<string, string> = {
+    passed: "Ready for review",
+    failed: "Not ready",
+    insufficient_evidence: "Insufficient evidence",
+  };
+  return labels[gate] ?? gate;
+}
+
+export const GATE_STATUS_STYLES: Record<string, string> = {
+  passed: "border-success/40 bg-success/10 text-success",
+  failed: "border-danger/40 bg-danger/10 text-danger",
+  insufficient_evidence: "border-gold/50 bg-gold/15 text-navy",
+};
