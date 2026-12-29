@@ -4,7 +4,7 @@
 
 | Surface | Project | Deployment | URL |
 |---|---|---|---|
-| Frontend | `decision-layer-frontend` (`prj_B52fnpbFdspRQEimeKVngSgkj4Hq`) | `dpl_GoxaDRHMqccAB3mXPs6kq446GC8L` (READY/PROMOTED) | https://decision-layer-frontend.vercel.app |
+| Frontend | `decision-layer-frontend` (`prj_B52fnpbFdspRQEimeKVngSgkj4Hq`) | `dpl_D4T11k1DNCjnVu7APe7Rt2U1dyE1` (READY/PROMOTED, sha `29c392d` — Phase 7) | https://decision-layer-frontend.vercel.app |
 | Backend | `decision-layer-backend` (`prj_xrOpUoJQ7DclyrlMqgadZe5iYuhY`) | `dpl_G588k26Vzz6shRDuf28dhFuBVMD9` (READY/PROMOTED, fastapi, sha `b518673` — Phase 5) | https://decision-layer-backend.vercel.app |
 
 Both deploy from branch `arena/bd41426a-crewai` (production target). Both are on the
