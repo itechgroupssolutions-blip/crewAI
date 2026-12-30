@@ -1,0 +1,71 @@
+name: Decision Layer CI
+
+# CI scoped to the decision-layer sub-project (backend: ruff + pytest;
+# frontend: tsc + next build). Independent of the upstream CrewAI workflows,
+# which validate the CrewAI package itself.
+
+on:
+  push:
+    branches: ["arena/**", "main"]
+    paths:
+      - "decision-layer/**"
+      - ".github/workflows/decision-layer-ci.yml"
+  pull_request:
+    paths:
+      - "decision-layer/**"
+      - ".github/workflows/decision-layer-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: decision-layer/backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -e ".[test]" ruff
+
+      - name: Ruff
+        run: ruff check .
+
+      - name: Pytest
+        # conftest.py sets its own throwaway SQLite + local JWT env before import
+        run: python -m pytest -q
+
+  frontend:
+    name: frontend (tsc + next build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: decision-layer/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: decision-layer/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build

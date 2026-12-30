@@ -9,6 +9,31 @@ Principles (from the build spec): deterministic engines, no LLM-decided math,
 AI proposes / people approve, data preserved, no fabricated data, company
 isolation by default, evidence-backed decisions.
 
+## Phase 5 — Evidence / investigation / verification (BUILT — see docs/phase-5-report.md)
+- [x] Evidence stack (append-only): finding fingerprint (sha256 of rule+currency+records), create + case-scoped list
+- [x] Investigation agent: deterministic root-cause report (confirmed facts, interpretations, explicitly-unverified hypotheses, missing evidence)
+- [x] Risk agent: per-currency materiality, likelihood, evidence strength, urgency, control weakness
+- [x] Verification agent: independent recompute + verdict ladder (verified/with-limitations/additional-evidence/rejected/unable_to_verify)
+- [x] Verification gate: advisory readiness signal (never approves)
+- [x] API: POST/GET /api/evidence, GET /api/verification-gate/{case_id}
+- [x] Agents 2.5 investigation, 2.6 risk-assessment, 2.7 verification wired into registry + gateway
+- [x] Migration 0005 applied to production Supabase (4 tables, RLS, 8 policies)
+- [x] 12 new tests incl. end-to-end pipeline; full suite 158/158; ruff clean
+
+## Phase 6 — Production deployment (BUILT — see docs/phase-6-report.md)
+- [x] Migration 0005 verified on production Supabase
+- [x] Phase 5 backend deployed to production Vercel (dpl_G588k26Vzz6shRDuf28dhFuBVMD9, READY/PROMOTED)
+- [x] deployment.md + README refreshed (0005 no longer deferred)
+
+## Phase 7 — Frontend evidence surfaces (BUILT — see docs/phase-7-report.md)
+- [x] VerificationGateCard (advisory gate card) + EvidencePanel (append-only evidence list + admin/analyst append form) on the case detail page
+- [x] Frontend deployed to production Vercel (dpl_D4T11k1DNCjnVu7APe7Rt2U1dyE1, READY/PROMOTED)
+
+## Phase 8 — Hardening, CI, docs (BUILT — see docs/phase-8-report.md)
+- [x] Dependency audits re-run: backend pip-audit clean, frontend npm audit 0
+- [x] decision-layer CI workflow (backend ruff+pytest, frontend tsc+build, scoped to decision-layer/**)
+- [x] README/TODO/deployment.md sweep; phase reports for phases 5–8
+
 ## Phase 4 — Financial intelligence (BUILT — see docs/phase-4-report.md)
 - [x] Decimal-safe money primitives (parse/format/add/subtract/pct_change/same-currency assertion)
 - [x] Typed financial records (Invoice/Payment/Delivery/Contract/FinancialDataset) with strict validation
@@ -27,7 +52,7 @@ isolation by default, evidence-backed decisions.
 - [x] Rate limiting (sliding-window, in-memory): uploads 10/min/company, invitation create 20/min/company, invitation accept 20/min/user, connector dry-runs 5/min/company — documented as per-process; distributed limiting (Redis/Upstash) is a follow-up
 - [x] Frontend security headers via `next.config.mjs` (CSP, frame-ancestors, nosniff, HSTS, Referrer-Policy, Permissions-Policy; prod only)
 - [x] Dependency audit: backend `pip-audit` clean on runtime deps (21 findings are in build-tooling `pip`/`setuptools`, not the app); frontend `npm audit` → 0 after `postcss ^8.5.35` override (was 1 moderate + 1 high via Next's internal postcss 8.4.31)
-- [x] Verified: no secrets in repo (`.env*` ignored, dev DB gitignored), full suite 103/103 + frontend build green
+- [x] Verified: no secrets in repo (`.env*` ignored, dev DB gitignored), full suite 158/158 + frontend build green
 - [x] RLS + backend isolation tests still pass (96/96 suite baseline + 7 security tests)
 
 ## B. Enterprise-grade backend
@@ -54,7 +79,7 @@ isolation by default, evidence-backed decisions.
 - [x] `docs/deployment.md` — live deploy record (backend + frontend URLs/env/probes)
 - [x] `docs/security.md` — threat model, controls, secrets policy, RLS, isolation
 - [x] `docs/external-data-sources.md` — supported adapters, setup, limits, NOT-included vendor connectors
-- [ ] Deploy to Vercel again (backend+frontend) and smoke-test from the user's browser session (sandbox cannot reach SSO-protected URLs)
+- [ ] Smoke-test from the user's browser session (sandbox cannot reach SSO-protected URLs) — backend + frontend both deployed 2026-12-28
 - [x] Update README status
 
 ## Open-source options (required / already in stack)
